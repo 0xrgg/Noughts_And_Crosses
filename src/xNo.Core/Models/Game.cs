@@ -1,4 +1,4 @@
-﻿namespace xNo.Core.Models
+namespace xNo.Core.Models
 {
     public class Game
     {
@@ -24,6 +24,9 @@
         public Player[] GetPlayers() => Players;
 
         public readonly TimeSpan TurnLength = TimeSpan.FromSeconds(5);
+
+        // Longer than TurnLength to allow for a slow or retried external call.
+        public readonly TimeSpan CpuTurnLength = TimeSpan.FromSeconds(30);
 
         public bool TrySetTileOwner(Guid tileId, Player? newOwner)
         {

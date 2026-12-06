@@ -1,5 +1,7 @@
 ﻿using Google.GenAI;
 using Google.GenAI.Types;
+using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using System.Text.Json;
 using xNo.Core.Models;
 
@@ -8,6 +10,7 @@ namespace xNo.Core.Services
     public class CpuMoveProvider : ICpuMoveProvider
     {
         private readonly Client _geminiClient;
+        private readonly ILogger<CpuMoveProvider> _logger;
 
         private const string Model = "gemini-3.5-flash-lite";
 
@@ -24,9 +27,10 @@ namespace xNo.Core.Services
             }
         };
 
-        public CpuMoveProvider(Client geminiClient)
+        public CpuMoveProvider(Client geminiClient, ILogger<CpuMoveProvider> logger)
         {
             _geminiClient = geminiClient;
+            _logger = logger;
         }
 
         private const string SystemInstruction = """
@@ -117,10 +121,8 @@ namespace xNo.Core.Services
 
         private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-        public async Task<Guid> RequestComputerMove(GameSession session, CancellationToken ct)
+        public async Task<Guid> RequestComputerMove(IReadOnlyList<Tile> tiles, CancellationToken ct)
         {
-            var tiles = session.Game.Tiles;
-
             var legalMoves = tiles
                 .Where(t => t.OwnedBy is null)
                 .Select(t => t.Index.ToString())
@@ -139,7 +141,9 @@ namespace xNo.Core.Services
                 If you cannot, check whether O can win next turn, and block them if so.
                 """;
 
-            Console.WriteLine(prompt);
+            _logger.LogDebug("CPU prompt:\n{Prompt}", prompt);
+
+            var started = Stopwatch.GetTimestamp();
 
             var response = await _geminiClient.Models.GenerateContentAsync(
                 model: Model,
@@ -159,7 +163,8 @@ namespace xNo.Core.Services
                     }
                 }, ct);
 
-            Console.WriteLine($"CPU response: {response.Text}");
+            var elapsed = Stopwatch.GetElapsedTime(started);
+            _logger.LogDebug("CPU response: {Response}", response.Text);
 
             var move = JsonSerializer.Deserialize<CpuMoveResponse>(response.Text ?? "", JsonOptions);
 
@@ -170,6 +175,8 @@ namespace xNo.Core.Services
                 throw new InvalidDataException($"CPU chose an invalid tile: '{move?.Tile}'");
             }
 
+            _logger.LogInformation("CPU chose tile {Tile} in {ElapsedMs:F0} ms", tileIndex, elapsed.TotalMilliseconds);
+
             // Diagnostic only: shows when the model identified a win/block but didn't follow its own rule.
             var expected = move!.WinningCell is not (null or "none") ? move.WinningCell
                          : move.BlockingCell is not (null or "none") ? move.BlockingCell
@@ -177,7 +184,7 @@ namespace xNo.Core.Services
 
             if (expected is not null && expected != move.Tile)
             {
-                Console.WriteLine($"CPU ignored its own analysis: expected {expected}, chose {move.Tile}");
+                _logger.LogWarning("CPU ignored its own analysis: expected {Expected}, chose {Tile}", expected, move.Tile);
             }
 
             return tiles[tileIndex].Id;
@@ -220,7 +227,7 @@ namespace xNo.Core.Services
             };
         }
 
-        private static string RenderBoard(Tile[] tiles)
+        private static string RenderBoard(IReadOnlyList<Tile> tiles)
         {
             string Cell(int i) => tiles[i].OwnedBy switch
             {
@@ -234,7 +241,7 @@ namespace xNo.Core.Services
             return string.Join("\n---+---+---\n", Row(0), Row(1), Row(2));
         }
 
-        private static string FormatCells(Tile[] tiles, Func<Tile, bool> predicate)
+        private static string FormatCells(IReadOnlyList<Tile> tiles, Func<Tile, bool> predicate)
         {
             var cells = tiles.Where(predicate).Select(t => t.Index).ToList();
             return cells.Count == 0 ? "none" : string.Join(", ", cells);

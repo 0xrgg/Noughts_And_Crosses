@@ -15,10 +15,10 @@ public sealed class FakeCpuMoveProvider : ICpuMoveProvider
 {
     private readonly object _lock = new();
     private TaskCompletionSource<Guid>? _pending;
-    private GameSession? _session;
+    private IReadOnlyList<Tile>? _tiles;
 
     /// <summary>When set, requests complete immediately with this strategy's tile id.</summary>
-    public Func<GameSession, Guid>? AutoMove { get; set; }
+    public Func<IReadOnlyList<Tile>, Guid>? AutoMove { get; set; }
 
     public int CallCount { get; private set; }
 
@@ -28,15 +28,15 @@ public sealed class FakeCpuMoveProvider : ICpuMoveProvider
         get { lock (_lock) return _pending is { Task.IsCompleted: false }; }
     }
 
-    public Task<Guid> RequestComputerMove(GameSession session, CancellationToken ct)
+    public Task<Guid> RequestComputerMove(IReadOnlyList<Tile> tiles, CancellationToken ct)
     {
         lock (_lock)
         {
             CallCount++;
-            _session = session;
+            _tiles = tiles;
 
             if (AutoMove is not null)
-                return Task.FromResult(AutoMove(session));
+                return Task.FromResult(AutoMove(tiles));
 
             var tcs = new TaskCompletionSource<Guid>();
             ct.Register(() => tcs.TrySetCanceled(ct));
@@ -48,30 +48,30 @@ public sealed class FakeCpuMoveProvider : ICpuMoveProvider
     /// <summary>Completes the pending CPU request by choosing the tile at <paramref name="tileIndex"/> (0-8).</summary>
     public void CompleteMove(int tileIndex)
     {
-        var (tcs, session) = TakePending();
-        tcs.SetResult(session.Game.Tiles[tileIndex].Id);
+        var (tcs, tiles) = TakePending();
+        tcs.SetResult(tiles[tileIndex].Id);
     }
 
     /// <summary>Completes the pending CPU request with the first unowned tile.</summary>
     public void CompleteWithFirstFreeTile()
     {
-        var (tcs, session) = TakePending();
-        tcs.SetResult(FirstFreeTile(session));
+        var (tcs, tiles) = TakePending();
+        tcs.SetResult(FirstFreeTile(tiles));
     }
 
     /// <summary>Strategy usable with <see cref="AutoMove"/>: picks the lowest-index unowned tile.</summary>
-    public static Guid FirstFreeTile(GameSession session) =>
-        session.Game.Tiles.First(t => t.OwnedBy is null).Id;
+    public static Guid FirstFreeTile(IReadOnlyList<Tile> tiles) =>
+        tiles.First(t => t.OwnedBy is null).Id;
 
-    private (TaskCompletionSource<Guid> Tcs, GameSession Session) TakePending()
+    private (TaskCompletionSource<Guid> Tcs, IReadOnlyList<Tile> Tiles) TakePending()
     {
         lock (_lock)
         {
-            if (_pending is not { Task.IsCompleted: false } tcs || _session is null)
+            if (_pending is not { Task.IsCompleted: false } tcs || _tiles is null)
                 throw new InvalidOperationException("No CPU move is currently pending.");
 
             _pending = null;
-            return (tcs, _session);
+            return (tcs, _tiles);
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿using Microsoft.FluentUI.AspNetCore.Components;
+﻿using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.FluentUI.AspNetCore.Components;
 using xNo.Tests.Fakes;
 
 namespace xNo.Tests
@@ -12,7 +13,7 @@ namespace xNo.Tests
         {
             JSInterop.Mode = JSRuntimeMode.Loose;
             Services.AddFluentUIComponents();
-            Session = new GameSession(Cpu);
+            Session = new GameSession(Cpu, NullLogger<GameSession>.Instance);
             Services.AddSingleton(Session);
         }
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using xNo.Core.Models;
 using xNo.Core.Services;
@@ -12,7 +13,7 @@ namespace xNo.Core.Tests
         {
             public List<TaskCompletionSource<Guid>> Requests { get; } = new();
 
-            public Task<Guid> RequestComputerMove(GameSession session, CancellationToken ct)
+            public Task<Guid> RequestComputerMove(IReadOnlyList<Tile> tiles, CancellationToken ct)
             {
                 var tcs = new TaskCompletionSource<Guid>();
                 lock (Requests) Requests.Add(tcs);
@@ -31,7 +32,7 @@ namespace xNo.Core.Tests
 
         public GameSessionTests()
         {
-            _session = new GameSession(_cpu, _time);
+            _session = new GameSession(_cpu, NullLogger<GameSession>.Instance, _time);
         }
 
         private Player Human => _session.Game.GetPlayers().Single(p => !p.IsCpu);
@@ -356,6 +357,19 @@ namespace xNo.Core.Tests
         }
 
         [Fact]
+        public async Task GIVEN_Cpu_Turn_WHEN_Player_Turn_Length_Elapses_THEN_Turn_Not_Passed()
+        {
+            BeginGameWithHumanFirst();
+            await Play(0);   // human -> cpu's turn
+
+            _time.Advance(_session.Game.TurnLength);
+            await Task.Delay(50);
+
+            Assert.Equal(2, _session.TurnCount);
+            Assert.Same(Cpu, _session.CurrentPlayerTurn);
+        }
+
+        [Fact]
         public async Task GIVEN_Turn_Partly_Elapsed_WHEN_Move_Played_THEN_Turn_Timer_Resets()
         {
             BeginGameWithHumanFirst();
@@ -378,7 +392,7 @@ namespace xNo.Core.Tests
             BeginGameWithHumanFirst();
             await Play(0);   // human -> cpu's turn
             var lateCpuMove = _cpu.Latest;
-            _time.Advance(_session.Game.TurnLength);
+            _time.Advance(_session.Game.CpuTurnLength);
             await WaitUntil(() => _session.TurnCount == 3);
 
             lateCpuMove.SetResult(TileAt(4).Id);

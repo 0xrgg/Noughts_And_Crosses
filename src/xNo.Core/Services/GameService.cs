@@ -1,10 +1,12 @@
-﻿using xNo.Core.Models;
+using Microsoft.Extensions.Logging;
+using xNo.Core.Models;
 
 namespace xNo.Core.Services
 {
     public class GameSession
     {
         private readonly ICpuMoveProvider _cpuMoveProvider;
+        private readonly ILogger<GameSession> _logger;
         private readonly SemaphoreSlim _gate = new(1, 1);
 
         public event Action? OnTurnChange;
@@ -40,9 +42,10 @@ namespace xNo.Core.Services
             }
         }
 
-        public GameSession(ICpuMoveProvider cpuMoveProvider, TimeProvider? timeProvider = null)
+        public GameSession(ICpuMoveProvider cpuMoveProvider, ILogger<GameSession> logger, TimeProvider? timeProvider = null)
         {
             _cpuMoveProvider = cpuMoveProvider;
+            _logger = logger;
             TimeProvider = timeProvider ?? TimeProvider.System;
         }
 
@@ -54,6 +57,8 @@ namespace xNo.Core.Services
             ComputeOpeningTurn();
 
             Status = GameStatus.InPlay;
+
+            _logger.LogInformation("Round {Round} started; {Player} goes first", RoundCount + 1, CurrentPlayerTurn!.Name);
 
             BeginTurn();
 
@@ -90,9 +95,20 @@ namespace xNo.Core.Services
 
         private async Task PlayCpuTurn(int turn, CancellationToken ct)
         {
-            var tileId = await _cpuMoveProvider.RequestComputerMove(this, cts?.Token ?? default);
-            await EndTurnAsync(turn, tileId);
-            
+            try
+            {
+                var tileId = await _cpuMoveProvider.RequestComputerMove(Game.Tiles, ct);
+                await EndTurnAsync(turn, tileId);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                _logger.LogInformation("CPU move for turn {Turn} was cancelled", turn);
+            }
+            catch (Exception ex)
+            {
+                // The turn timer passes the turn once CpuTurnLength elapses.
+                _logger.LogError(ex, "CPU move failed on turn {Turn}", turn);
+            }
         }
 
         public void ComputeOpeningTurn()
@@ -112,14 +128,16 @@ namespace xNo.Core.Services
         {
             try
             {
-                await Task.Delay(TurnTimeRemaining, TimeProvider, ct);
+                // grant the CPU a longer turn time, to account for any failed external calls that could occur 
+                await Task.Delay(CurrentPlayerTurn!.IsCpu ? Game.CpuTurnLength : TurnTimeRemaining, TimeProvider, ct);
+
+                _logger.LogInformation("{Player} ran out of time on turn {Turn}", CurrentPlayerTurn.Name, turn);
                 await EndTurnAsync(turn, move: null);
-                
             }
             catch (OperationCanceledException) { }   // turn ended by player/cpu action
             catch (Exception ex)
             {
-                // log it; otherwise it is lost
+                _logger.LogError(ex, "Turn timer failed on turn {Turn}", turn);
             }
         }
 
@@ -135,8 +153,11 @@ namespace xNo.Core.Services
 
                 if (turn != TurnCount) return;   // this turn has already ended
 
-                if (move is { } tildId && !Game.TrySetTileOwner(move.Value, CurrentPlayerTurn!)) 
+                if (move is { } tildId && !Game.TrySetTileOwner(move.Value, CurrentPlayerTurn!))
+                {
+                    _logger.LogDebug("{Player} tried to play an occupied tile on turn {Turn}", CurrentPlayerTurn!.Name, turn);
                     return; // prevents an occupited tile from being overwritten
+                }
 
                 var winner = Game.GetWinner();
 
@@ -153,6 +174,11 @@ namespace xNo.Core.Services
 
                 if (Status is GameStatus.Won or GameStatus.Draw)
                 {
+                    if (winner is not null)
+                        _logger.LogInformation("Round {Round} won by {Player} on turn {Turn}", RoundCount + 1, winner.Name, turn);
+                    else
+                        _logger.LogInformation("Round {Round} ended in a draw", RoundCount + 1);
+
                     cts?.Cancel();
                     OnGameEnd?.Invoke();
                     RoundCount++;
