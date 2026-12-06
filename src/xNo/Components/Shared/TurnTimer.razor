@@ -1,0 +1,48 @@
+﻿@using System.Globalization
+@using xNo.Core.Services
+@implements IAsyncDisposable
+
+@if (GameSession.Status == GameSession.GameStatus.InPlay && !GameSession.CurrentPlayerTurn!.IsCpu)
+{
+    <div class="turn-timer">
+        <div class="turn-timer__bar">
+            <div class="turn-timer__fill" style="width: @(Fraction.ToString("P0", CultureInfo.InvariantCulture).Replace(" ", ""))"></div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public GameSession GameSession { get; set; } = default!;
+
+    private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly CancellationTokenSource _cts = new();
+    private PeriodicTimer? _timer;
+
+    private TimeSpan Remaining => GameSession.TurnTimeRemaining;
+
+    private double Fraction => Remaining / GameSession.Game.TurnLength;
+
+    protected override void OnInitialized()
+    {
+        _timer = new PeriodicTimer(TickInterval, GameSession.TimeProvider);
+        _ = TickAsync(_timer);
+    }
+
+    private async Task TickAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cts.Token))
+                await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _timer?.Dispose();
+        _cts.Dispose();
+    }
+}

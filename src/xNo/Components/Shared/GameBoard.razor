@@ -1,0 +1,89 @@
+﻿@rendermode InteractiveServer
+@implements IDisposable
+@using static xNo.Core.Services.GameSession
+@using xNo.Core.Models
+@using xNo.Core.Services
+
+<div class="board-container">
+    <div class="board-wrapper">
+        <div class="game-board">
+            <FluentGrid Spacing="2" Style="width: 448px;">
+                @foreach (var tile in GameSession.Game.Tiles)
+                {
+                    <FluentGridItem Xs="4">
+                        <GameTile 
+                            IsPlayerTurn="GameSession.Status == GameStatus.InPlay && !GameSession.CurrentPlayerTurn!.IsCpu" 
+                            OnSelected="RegisterPlayerMove" 
+                            Tile="tile">
+                        </GameTile>
+                    </FluentGridItem>
+                }
+            </FluentGrid>
+        </div>
+        <div class="board-header">
+            <span>You @HumanPlayer.Wins</span>
+            <span class="board-header__sep">–</span>
+            <span>@CpuPlayer.Wins CPU</span>
+        </div>
+
+        <div class="footer">
+            <span class="status">@StatusText</span>
+
+            @if (GameSession.Status != GameStatus.InPlay)
+            {
+                <FluentButton Class="mt-4" 
+                    Appearance="ButtonAppearance.Primary" OnClick="StartGame">
+                    @(GameSession.Status == GameStatus.NotStarted ? "Start" : "Play again")
+                </FluentButton>
+            }
+        </div>
+    </div>
+</div>
+
+<TurnTimer GameSession="GameSession"></TurnTimer>
+
+@code {
+    [Inject]
+    public required GameSession GameSession { get; set; }
+
+    private Player HumanPlayer => GameSession.Game.GetPlayers().First(p => !p.IsCpu);
+    private Player CpuPlayer => GameSession.Game.GetPlayers().First(p => p.IsCpu);
+
+    private string StatusText => GameSession.Status switch
+    {
+        GameStatus.NotStarted => "Ready when you are",
+        GameStatus.InPlay => GameSession.CurrentPlayerTurn?.IsCpu == true ? "CPU is thinking…" : "Your turn",
+        GameStatus.Won => GameSession.GameWinner!.IsCpu ? "CPU wins" : "You win!",
+        GameStatus.Draw => "It's a draw",
+        _ => ""
+    };
+
+    protected override Task OnInitializedAsync()
+    {
+        GameSession.OnTurnChange += HandleGameChanged;
+        GameSession.OnGameEnd += HandleGameChanged;
+
+        return base.OnInitializedAsync();
+    }
+
+    private void HandleGameChanged() 
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void StartGame()
+    {
+        GameSession.BeginGame();
+    }
+
+    public void Dispose()
+    {
+        GameSession.OnTurnChange -= HandleGameChanged;
+        GameSession.OnGameEnd -= HandleGameChanged;
+    }
+
+    private async Task RegisterPlayerMove(Guid tileId)
+    {
+        await GameSession.PlayHumanMove(tileId);
+    }
+}
