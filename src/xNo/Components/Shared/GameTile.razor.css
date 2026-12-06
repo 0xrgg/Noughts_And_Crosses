@@ -1,0 +1,41 @@
+/* CSS for GameTile component */
+
+.game-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 128px;
+    height: 128px;
+    border: 1px solid var(--colorNeutralStroke1, #d1d1d1);
+    border-radius: var(--borderRadiusMedium, 4px);
+    background: var(--colorNeutralBackground1, #fff);
+    color: var(--colorNeutralForeground1, #242424);
+    font: inherit;
+    cursor: pointer;
+    transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+    .game-tile:hover {
+        border-color: var(--colorBrandBackground, #0f6cbd);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow8, 0 4px 8px rgba(0, 0, 0, .14));
+    }
+
+    .game-tile:active {
+        transform: scale(.97);
+        box-shadow: none;
+    }
+
+    .game-tile:focus-visible {
+        outline: 2px solid var(--colorStrokeFocus2, #000);
+        outline-offset: 2px;
+    }
+
+    .game-tile:disabled {
+        cursor: initial;
+        border-color: none;
+    }
+
+.tile-glyph {
+    font-size: 48px;
+}

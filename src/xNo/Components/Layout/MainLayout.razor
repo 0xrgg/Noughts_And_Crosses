@@ -1,0 +1,21 @@
+﻿@inherits LayoutComponentBase
+
+<FluentLayout>
+     <FluentLayoutItem Area="LayoutArea.Header">
+        <FluentLayoutHamburger />
+        <span class="pr-2">Play Noughts & Crosses against an AI opponent </span> | <span class="pl-2"><a href="https://github.com/0xrgg">View this repository on Github</a> </span> 
+    </FluentLayoutItem>
+
+    <FluentLayoutItem Area="LayoutArea.Content" Class="main">
+        <div class="content">
+            @Body
+        </div>
+    </FluentLayoutItem>
+
+</FluentLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

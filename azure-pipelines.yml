@@ -1,0 +1,97 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+variables:
+  buildConfiguration: 'Release'
+  dotnetVersion: '10.x'
+
+stages:
+  - stage: Build
+    displayName: Build and test
+    jobs:
+      - job: Build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK $(dotnetVersion)
+            inputs:
+              packageType: sdk
+              version: $(dotnetVersion)
+
+          - script: dotnet restore xNo.slnx
+            displayName: Restore
+
+          - script: dotnet build xNo.slnx --configuration $(buildConfiguration) --no-restore
+            displayName: Build
+
+          - script: >
+              dotnet test xNo.slnx
+              --configuration $(buildConfiguration)
+              --no-build
+              --logger trx
+              --results-directory $(Agent.TempDirectory)/TestResults
+            displayName: Test
+
+          - task: PublishTestResults@2
+            displayName: Publish test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: '**/*.trx'
+              searchFolder: $(Agent.TempDirectory)/TestResults
+
+          - script: >
+              dotnet publish src/xNo/xNo.csproj
+              --configuration $(buildConfiguration)
+              --no-build
+              --output $(Build.ArtifactStagingDirectory)/xNo
+            displayName: Publish web app
+
+          - task: ArchiveFiles@2
+            displayName: Zip web app
+            inputs:
+              rootFolderOrFile: $(Build.ArtifactStagingDirectory)/xNo
+              includeRootFolder: false
+              archiveType: zip
+              archiveFile: $(Build.ArtifactStagingDirectory)/xNo.zip
+
+          - publish: $(Build.ArtifactStagingDirectory)/xNo.zip
+            artifact: drop
+            displayName: Upload artifact
+
+  - stage: Deploy
+    displayName: Deploy to App Service
+    dependsOn: Build
+    # Deploy only from main, never from pull request builds.
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+    # azureSubscription (service connection name) and webAppName come from this
+    # Azure DevOps variable group (Pipelines > Library), so they stay out of the repo.
+    variables:
+      - group: xNo-deploy
+    jobs:
+      - deployment: Deploy
+        pool:
+          vmImage: ubuntu-latest
+        # Created automatically on first run; add approvals/checks to it in Pipelines > Environments.
+        environment: xNo-production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureWebApp@1
+                  displayName: Deploy xNo
+                  inputs:
+                    azureSubscription: $(azureSubscription)
+                    appName: $(webAppName)
+                    # Linux App Service. For a Windows App Service use appType: webApp and remove runtimeStack.
+                    appType: webAppLinux
+                    runtimeStack: 'DOTNETCORE|10.0'
+                    package: $(Pipeline.Workspace)/drop/xNo.zip

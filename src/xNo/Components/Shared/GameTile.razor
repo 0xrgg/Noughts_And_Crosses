@@ -1,0 +1,27 @@
+﻿@using xNo.Core.Models
+
+<button type="button" class="game-tile" disabled="@(!IsPlayerTurn || Tile.OwnedBy is not null)" @onclick="Select">
+
+    <div class="tile-glyph">@GetGlyph</div>
+
+</button>
+
+@code {
+    [Parameter] public required Tile Tile { get; set; }
+    [Parameter] public EventCallback<Guid> OnSelected { get; set; }
+    [Parameter] public bool IsPlayerTurn { get; set; }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+    }
+
+    private Task Select() => OnSelected.InvokeAsync(Tile.Id);
+
+    private string GetGlyph => Tile?.OwnedBy switch
+    {
+        null => "",
+        { IsCpu: true } => "X",
+        { IsCpu: false } => "O"
+    };
+}

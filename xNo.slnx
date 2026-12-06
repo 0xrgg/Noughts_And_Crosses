@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/SolutionItems/">
+    <File Path="azure-pipelines.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/xNo.Core/xNo.Core.csproj" Id="d6602f1f-c260-46f9-8cff-c0a360b90503" />
+    <Project Path="src/xNo/xNo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/xNo.Core.Tests/xNo.Core.Tests.csproj" Id="4d42cac7-ae61-458d-a5a2-311857c5ee7c" />
+    <Project Path="tests/xNo.Tests/xNo.Tests.csproj" />
+  </Folder>
+</Solution>
