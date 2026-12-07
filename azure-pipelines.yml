@@ -70,17 +70,11 @@ stages:
   - stage: Deploy
     displayName: Deploy to App Service
     dependsOn: Build
-    # Deploy only from main, never from pull request builds.
     condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
-    # azureSubscription (service connection name) and webAppName come from this
-    # Azure DevOps variable group (Pipelines > Library), so they stay out of the repo.
-    variables:
-      - group: xNo-deploy
     jobs:
       - deployment: Deploy
         pool:
           vmImage: ubuntu-latest
-        # Created automatically on first run; add approvals/checks to it in Pipelines > Environments.
         environment: xNo-production
         strategy:
           runOnce:
@@ -89,9 +83,8 @@ stages:
                 - task: AzureWebApp@1
                   displayName: Deploy xNo
                   inputs:
-                    azureSubscription: $(azureSubscription)
-                    appName: $(webAppName)
-                    # Linux App Service. For a Windows App Service use appType: webApp and remove runtimeStack.
+                    azureSubscription: 'xno'
+                    appName: 'noughtsandcrosses'
                     appType: webAppLinux
                     runtimeStack: 'DOTNETCORE|10.0'
                     package: $(Pipeline.Workspace)/drop/xNo.zip
