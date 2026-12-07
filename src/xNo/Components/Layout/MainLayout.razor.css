@@ -1,0 +1,24 @@
+.site-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+}
+
+.site-header__link {
+    white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .site-header {
+        flex-direction: column;
+        align-items: flex-start;
+        font-size: 0.875rem;
+        line-height: 1.3;
+    }
+
+    .site-header__sep {
+        display: none;
+    }
+}

@@ -4,8 +4,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 128px;
-    height: 128px;
+    width: 100%;
+    aspect-ratio: 1;
     border: 1px solid var(--colorNeutralStroke1, #d1d1d1);
     border-radius: var(--borderRadiusMedium, 4px);
     background: var(--colorNeutralBackground1, #fff);
@@ -13,13 +13,16 @@
     font: inherit;
     cursor: pointer;
     transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+    touch-action: manipulation;
 }
 
+@media (hover: hover) {
     .game-tile:hover {
         border-color: var(--colorBrandBackground, #0f6cbd);
         transform: translateY(-2px);
         box-shadow: var(--shadow8, 0 4px 8px rgba(0, 0, 0, .14));
     }
+}
 
     .game-tile:active {
         transform: scale(.97);
@@ -37,5 +40,6 @@
     }
 
 .tile-glyph {
-    font-size: 48px;
+    font-size: clamp(28px, 10vw, 48px);
+    font-size: 11cqi;
 }

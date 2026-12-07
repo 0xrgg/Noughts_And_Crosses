@@ -1,25 +1,28 @@
 /* CSS for GameBoard component */
 .board-container {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
+    --board-size: min(448px, 92vw, 55dvh);
+    min-height: calc(100dvh - 86px - 1rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 3vh, 36px);
+    padding: 16px 0;
 }
 
-.board-wrapper {
-    position: relative;
+.game-board {
+    width: var(--board-size);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    container-type: inline-size;
 }
 
 .board-header {
-    position: absolute;
-    bottom: 100%; 
-    left: 0;
-    right: 0;
-    margin-bottom: 36px;
     display: flex;
     justify-content: center;
     gap: 12px;
-    font-size: 1.5rem;
+    font-size: clamp(1.1rem, 4vw, 1.5rem);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -29,19 +32,12 @@
 }
 
 .footer {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    margin-top: 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    font-size: 36px;
 }
 
 .status {
-    font-size: 1.5rem;
-    margin-top: 10px;
+    font-size: clamp(1.1rem, 4vw, 1.5rem);
 }
