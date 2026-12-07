@@ -5,42 +5,37 @@
 @using xNo.Core.Services
 
 <div class="board-container">
-    <div class="board-wrapper">
-        <div class="game-board">
-            <FluentGrid Spacing="2" Style="width: 448px;">
-                @foreach (var tile in GameSession.Game.Tiles)
-                {
-                    <FluentGridItem Xs="4">
-                        <GameTile 
-                            IsPlayerTurn="GameSession.Status == GameStatus.InPlay && !GameSession.CurrentPlayerTurn!.IsCpu" 
-                            OnSelected="RegisterPlayerMove" 
-                            Tile="tile">
-                        </GameTile>
-                    </FluentGridItem>
-                }
-            </FluentGrid>
-        </div>
-        <div class="board-header">
-            <span>You @HumanPlayer.Wins</span>
-            <span class="board-header__sep">–</span>
-            <span>@CpuPlayer.Wins CPU</span>
-        </div>
-
-        <div class="footer">
-            <span class="status">@StatusText</span>
-
-            @if (GameSession.Status != GameStatus.InPlay)
-            {
-                <FluentButton Class="mt-4" 
-                    Appearance="ButtonAppearance.Primary" OnClick="StartGame">
-                    @(GameSession.Status == GameStatus.NotStarted ? "Start" : "Play again")
-                </FluentButton>
-            }
-        </div>
+    <div class="board-header">
+        <span>You @HumanPlayer.Wins</span>
+        <span class="board-header__sep">–</span>
+        <span>@CpuPlayer.Wins CPU</span>
     </div>
-</div>
 
-<TurnTimer GameSession="GameSession"></TurnTimer>
+    <div class="game-board">
+        @foreach (var tile in GameSession.Game.Tiles)
+        {
+            <GameTile 
+                IsPlayerTurn="GameSession.Status == GameStatus.InPlay && !GameSession.CurrentPlayerTurn!.IsCpu" 
+                OnSelected="RegisterPlayerMove" 
+                Tile="tile">
+            </GameTile>
+        }
+    </div>
+
+    <div class="footer">
+        <span class="status">@StatusText</span>
+
+        @if (GameSession.Status != GameStatus.InPlay)
+        {
+            <FluentButton Class="mt-4" 
+                Appearance="ButtonAppearance.Primary" OnClick="StartGame">
+                @(GameSession.Status == GameStatus.NotStarted ? "Start" : "Play again")
+            </FluentButton>
+        }
+    </div>
+
+    <TurnTimer GameSession="GameSession"></TurnTimer>
+</div>
 
 @code {
     [Inject]
